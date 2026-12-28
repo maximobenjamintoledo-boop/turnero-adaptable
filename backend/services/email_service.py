@@ -14,10 +14,12 @@ from email.utils import formataddr
 from html import escape
 from uuid import UUID
 
+import requests
 from sqlalchemy import func, select
 
 from ..config import Config
-from ..models import Cancha, Complejo, Reserva
+from ..models import Cancha, Complejo, CredencialesGmail, Reserva
+from . import gmail_oauth_service
 from .reserva_service import ahora_utc
 
 log = logging.getLogger(__name__)
@@ -30,7 +32,8 @@ def pesos(monto) -> str:
     return "$" + entero.replace(",", ".") + ("" if decimales == "00" else "," + decimales)
 
 
-def armar_correo(cfg: Config, complejo: Complejo, cancha: Cancha, r: Reserva) -> EmailMessage:
+def armar_correo(cfg: Config, complejo: Complejo, cancha: Cancha, r: Reserva,
+                 remitente_email: str | None = None) -> EmailMessage:
     abonado = pesos(r.monto_abonado) + (" (50% de seña)" if r.monto_abonado == r.sena_monto > 0 else "")
     filas = [
         ("Reserva", r.codigo),
@@ -48,7 +51,7 @@ def armar_correo(cfg: Config, complejo: Complejo, cancha: Cancha, r: Reserva) ->
     filas = [(k, v) for k, v in filas if v]
     correo = EmailMessage()
     correo["Subject"] = f"Turno confirmado: {complejo.nombre}, {r.fecha:%d/%m} {r.hora_inicio:%H:%M} hs"
-    correo["From"] = formataddr((complejo.nombre, cfg.smtp_usuario))
+    correo["From"] = formataddr((complejo.nombre, remitente_email or cfg.smtp_usuario))
     correo["To"] = r.cliente_email
     if complejo.email_contacto:
         correo["Reply-To"] = complejo.email_contacto
@@ -78,8 +81,12 @@ def enviar_smtp(cfg: Config, correo: EmailMessage) -> None:
 
 
 def enviar_pendientes(fabrica_sesiones, cfg: Config, reserva_id: UUID | None = None, limite: int = 20) -> int:
-    """Envía correos pendientes, uno por transacción. Seguro con varios procesos."""
-    if not cfg.smtp_configurado:
+    """Envía correos pendientes, uno por transacción. Seguro con varios procesos.
+
+    Si el complejo conectó su propio Gmail por OAuth 2.0, envía desde ese Gmail
+    vía Gmail API. Si no, usa el respaldo SMTP global del .env.
+    """
+    if not cfg.smtp_configurado and not cfg.google_oauth_configurado:
         return 0
     enviados = 0
     for _ in range(1 if reserva_id else limite):
@@ -93,9 +100,20 @@ def enviar_pendientes(fabrica_sesiones, cfg: Config, reserva_id: UUID | None = N
                           .with_for_update(skip_locked=True))
             if r is None:
                 break
+            complejo = db.get(Complejo, r.complejo_id)
+            cancha = db.get(Cancha, r.cancha_id)
+            creds_gmail = db.get(CredencialesGmail, r.complejo_id) if cfg.google_oauth_configurado else None
+            if creds_gmail is None and not cfg.smtp_configurado:
+                # Sin Gmail conectado ni SMTP de respaldo: queda pendiente para más adelante.
+                r.email_proximo_intento = ahora_utc() + timedelta(minutes=30)
+                continue
             try:
-                enviar_smtp(cfg, armar_correo(cfg, db.get(Complejo, r.complejo_id), db.get(Cancha, r.cancha_id), r))
-            except (OSError, smtplib.SMTPException, ValueError) as e:
+                if creds_gmail is not None:
+                    correo = armar_correo(cfg, complejo, cancha, r, remitente_email=creds_gmail.email)
+                    gmail_oauth_service.enviar_por_gmail_api(cfg, creds_gmail, correo)
+                else:
+                    enviar_smtp(cfg, armar_correo(cfg, complejo, cancha, r))
+            except (OSError, smtplib.SMTPException, requests.RequestException, RuntimeError, ValueError) as e:
                 r.email_intentos += 1
                 r.email_proximo_intento = ahora_utc() + timedelta(minutes=2 ** r.email_intentos)
                 if r.email_intentos >= MAX_INTENTOS:

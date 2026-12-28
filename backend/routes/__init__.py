@@ -26,11 +26,16 @@ RUTAS = {
     # Máquinas
     "webhook_mp": "/api/webhooks/mercadopago/{complejo_id}",
     "tareas_limpieza": "/api/tareas/limpieza",
+    # OAuth Google (callback público; el state va firmado con JWT)
+    "google_oauth_callback": "/api/auth/google/callback",
     # Panel: el complejo sale SIEMPRE del JWT, nunca de la URL
     "login": "/api/auth/login",
     "yo": "/api/auth/yo",
     "admin_complejo": "/api/admin/complejo",
     "admin_credenciales": "/api/admin/complejo/credenciales-pago",
+    "admin_gmail_estado": "/api/admin/complejo/gmail/estado",
+    "admin_gmail_conectar": "/api/admin/complejo/gmail/conectar",
+    "admin_gmail_desconectar": "/api/admin/complejo/gmail",
     "admin_usuarios": "/api/admin/usuarios",
     "admin_canchas": "/api/admin/canchas",
     "admin_cancha": "/api/admin/canchas/{id}",

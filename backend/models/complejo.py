@@ -46,6 +46,17 @@ class CredencialesPago(Base):
     actualizado_en: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
+class CredencialesGmail(Base):
+    """Credenciales OAuth 2.0 de Gmail por complejo. El refresh_token va cifrado."""
+
+    __tablename__ = "credenciales_gmail"
+
+    complejo_id: Mapped[UUID] = mapped_column(ForeignKey("complejos.id"), primary_key=True)
+    email: Mapped[str]
+    refresh_token_cifrado: Mapped[str]
+    actualizado_en: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
 class DiaBloqueado(Base):
     __tablename__ = "dias_bloqueados"
 

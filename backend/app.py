@@ -95,7 +95,7 @@ if __name__ == "__main__":
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     configuracion = cargar_config()
-    if not configuracion.smtp_configurado:
-        log.warning("SMTP sin configurar: los correos quedan pendientes")
+    if not configuracion.smtp_configurado and not configuracion.google_oauth_configurado:
+        log.warning("SMTP y Google OAuth sin configurar: los correos quedan pendientes")
     # max_request_body_size: la API solo recibe JSON chicos
     serve(crear_app(configuracion), host="127.0.0.1", port=6543, max_request_body_size=1_000_000)

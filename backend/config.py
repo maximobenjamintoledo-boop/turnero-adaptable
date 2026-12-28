@@ -23,11 +23,17 @@ class Config:
     smtp_port: int = 587
     smtp_usuario: str = ""
     smtp_password: str = field(default="", repr=False)
+    google_client_id: str = ""
+    google_client_secret: str = field(default="", repr=False)
     tareas_en_proceso: bool = True
 
     @property
     def smtp_configurado(self) -> bool:
         return bool(self.smtp_host and self.smtp_usuario and self.smtp_password)
+
+    @property
+    def google_oauth_configurado(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
 
 def normalizar_url_bd(url: str) -> str:
@@ -61,5 +67,7 @@ def cargar_config() -> Config:
         smtp_usuario=e.get("SMTP_USUARIO", ""),
         # Google muestra la contraseña de aplicación con espacios
         smtp_password=e.get("SMTP_PASSWORD", "").replace(" ", ""),
+        google_client_id=e.get("GOOGLE_CLIENT_ID", "").strip(),
+        google_client_secret=e.get("GOOGLE_CLIENT_SECRET", "").strip(),
         tareas_en_proceso=e.get("TAREAS_EN_PROCESO", "true").lower() == "true",
     )

@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from ..esquemas import (CambiosCancha, CambiosComplejo, CredencialesMP, NuevaCancha, NuevaTarifa,
                         NuevoDiaBloqueado)
-from ..models import ESTADOS_VIVOS, Cancha, Complejo, CredencialesPago, DiaBloqueado, Reserva, TarifaDinamica
+from ..models import ESTADOS_VIVOS, Cancha, Complejo, CredencialesGmail, CredencialesPago, DiaBloqueado, Reserva, TarifaDinamica
 from ..services.errores import ErrorNegocio, no_encontrado
 from ..services.reserva_service import dia_bloqueado
 from ..services.seguridad import cifrar
@@ -21,8 +21,11 @@ def propio(request, modelo, que: str):
 
 
 def _complejo(request, c: Complejo) -> dict:
+    gmail = request.db.get(CredencialesGmail, c.id)
     return s.complejo(c) | s.campos(c, "email_contacto", "acepta_pasarela") | {
         "mercado_pago_configurado": request.db.get(CredencialesPago, c.id) is not None,
+        "gmail_conectado": gmail is not None,
+        "gmail_email": gmail.email if gmail else None,
         "webhook_mercado_pago": f"{request.cfg.api_url}/api/webhooks/mercadopago/{c.id}"}
 
 
