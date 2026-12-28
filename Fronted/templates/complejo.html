@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<!--
+  PLANTILLA JUGADOR (/c/<slug-del-complejo>)
+  Integración futura con Flask/Jinja2:
+  En <html data-theme="{{ complejo.modo_tema }}">
+  y dentro de <head> inyectar:
+  <style>
+    :root {
+      --brand-primary: {{ complejo.color_primario }};
+      --brand-secondary: {{ complejo.color_secundario }};
+      --on-brand: {{ complejo.color_texto_primario }};
+    }
+  </style>
+-->
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reservar Cancha · Turnero Adaptable</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../static/css/tokens.css" />
+  <link rel="stylesheet" href="../static/css/base.css" />
+  <link rel="stylesheet" href="../static/css/complejo.css" />
+</head>
+<body>
+  <!-- Barra superior SaaS multi-tenant -->
+  <header class="saas-topbar">
+    <div class="container saas-topbar__inner">
+      <a class="saas-brand" href="./index.html" aria-label="Volver al directorio de complejos">
+        <span class="saas-brand__mark">T</span>
+        <span id="topbarBrandName">Turnero</span>
+      </a>
+
+      <div class="saas-topbar__controls">
+        <label class="tenant-switcher" aria-label="Cambiar complejo">
+          <span class="tenant-switcher__label">Complejo</span>
+          <select id="tenantSwitcher"></select>
+        </label>
+        <button class="btn-icon" id="playerThemeToggle" type="button" title="Cambiar modo claro/oscuro" aria-label="Cambiar modo claro/oscuro"></button>
+        <a class="btn btn--secondary btn--sm" id="goToAdminLink" href="./admin.html">Panel Dueño</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Banner público del complejo -->
+    <section class="venue-hero" id="venueHero" aria-label="Información del complejo">
+      <div class="venue-hero__content">
+        <div class="venue-identity">
+          <img class="venue-logo" id="venueLogo" src="../static/images/logo-canchita.svg" alt="Logo del complejo" />
+          <div>
+            <span class="venue-slug-pill" id="venueSlugPill">/c/la-canchita-fc</span>
+            <h1 class="venue-name" id="venueName">Cargando complejo...</h1>
+            <div class="venue-meta">
+              <span class="venue-meta__item" id="venueAddress"></span>
+              <span class="venue-meta__item" id="venueHours"></span>
+            </div>
+          </div>
+        </div>
+        <div class="venue-amenities" id="venueAmenities"></div>
+      </div>
+    </section>
+
+    <!-- Banner dinámico cuando el jugador tiene una reserva temporal en espera (20 min) -->
+    <section class="active-hold-banner hidden" id="activeHoldBanner" aria-live="polite">
+      <div class="active-hold-banner__info">
+        <div class="hold-timer-box tabular" id="activeHoldCountdown">20:00</div>
+        <div>
+          <strong id="activeHoldTitle">Tenés un turno retenido por 20 minutos</strong>
+          <p style="font-size:0.82rem; margin-top:0.1rem;" id="activeHoldDesc"></p>
+        </div>
+      </div>
+      <div class="active-hold-banner__actions">
+        <button class="btn btn--primary btn--sm" type="button" id="activeHoldChatBtn">Abrir chat con el dueño</button>
+        <button class="btn btn--secondary btn--sm" type="button" id="activeHoldCancelBtn">Liberar turno</button>
+      </div>
+    </section>
+
+    <!-- Controles: Selector de tipo de cancha (F5, F7, F11) + Leyenda + Strip de Días -->
+    <section class="booking-controls" aria-label="Filtros de búsqueda de turnos">
+      <div class="controls-row">
+        <div class="type-selector" role="tablist" aria-label="Tipo de cancha" id="courtTypeSelector"></div>
+
+        <div class="status-legend" aria-label="Leyenda de estados">
+          <span class="legend-item"><span class="legend-swatch legend-swatch--available"></span>Disponible</span>
+          <span class="legend-item"><span class="legend-swatch legend-swatch--pending"></span>En espera (20 min)</span>
+          <span class="legend-item"><span class="legend-swatch legend-swatch--confirmed"></span>Confirmado</span>
+          <span class="legend-item"><span class="legend-swatch legend-swatch--fixed"></span>Turno Fijo</span>
+          <span class="legend-item"><span class="legend-swatch legend-swatch--blocked"></span>Bloqueado</span>
+        </div>
+      </div>
+
+      <div class="date-strip" id="dateStrip" role="list" aria-label="Seleccionar día"></div>
+    </section>
+
+    <!-- Aviso si el día está bloqueado por el dueño -->
+    <section class="blocked-day-alert hidden" id="blockedDayAlert"></section>
+
+    <!-- Grilla interactiva de turnos (Desktop: Tabla matriz | Mobile: Cards por cancha) -->
+    <section class="card schedule-card" id="scheduleSection" aria-label="Grilla de turnos disponibles">
+      <div class="schedule-toolbar">
+        <div>
+          <h2 class="card__title" id="scheduleHeading">Turnos disponibles</h2>
+          <p class="card__subtitle" id="scheduleSubheading">Seleccioná un horario libre para reservar sin registrarte. Seña del 50% o coordinación en efectivo.</p>
+        </div>
+        <span class="badge badge--neutral" id="pricingRuleBadge"></span>
+      </div>
+
+      <!-- Vista Desktop -->
+      <div class="schedule-desktop-only schedule-scroll">
+        <table class="schedule-grid" id="desktopScheduleTable">
+          <thead id="desktopScheduleHead"></thead>
+          <tbody id="desktopScheduleBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Vista Mobile -->
+      <div class="schedule-mobile-only mobile-schedule" id="mobileScheduleList"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span id="footerVenueInfo">Reservá online de forma segura · Seña protegida</span>
+      <span>Impulsado por <strong>Turnero Adaptable</strong></span>
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       MODAL: Formulario de Reserva Rápida (sin registro obligatorio)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="bookingModal" role="dialog" aria-modal="true" aria-labelledby="bookingModalTitle" aria-hidden="true">
+    <div class="modal">
+      <div class="modal__header">
+        <div>
+          <h2 class="modal__title" id="bookingModalTitle">Confirmar reserva rápida</h2>
+          <p class="modal__subtitle">No necesitás crear cuenta. Te enviaremos el comprobante a tu Gmail.</p>
+        </div>
+        <button class="btn-icon" type="button" data-close-modal="bookingModal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="bookingForm" novalidate>
+        <div class="modal__body">
+          <!-- Resumen del turno seleccionado -->
+          <div class="booking-summary" id="bookingSummaryBox"></div>
+
+          <!-- Datos del jugador -->
+          <div class="form-grid form-grid--2">
+            <div class="field">
+              <label class="field__label" for="playerName">Nombre completo <span class="field__required">*</span></label>
+              <input class="field__input" type="text" id="playerName" placeholder="Ej: Lucas Fernández" autocomplete="name" required />
+              <span class="field__error" id="err-playerName"></span>
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="playerPhone">Teléfono / WhatsApp <span class="field__required">*</span></label>
+              <input class="field__input" type="tel" id="playerPhone" placeholder="Ej: 11 5542-8810" autocomplete="tel" required />
+              <span class="field__error" id="err-playerPhone"></span>
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="playerEmail">Gmail <span class="field__required">*</span></label>
+              <input class="field__input" type="email" id="playerEmail" placeholder="tu.nombre@gmail.com" autocomplete="email" required />
+              <span class="field__error" id="err-playerEmail"></span>
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="playerDni">Documento (DNI) <span class="field__required">*</span></label>
+              <input class="field__input tabular" type="text" inputmode="numeric" id="playerDni" placeholder="Ej: 40128733" maxlength="10" required />
+              <span class="field__error" id="err-playerDni"></span>
+            </div>
+          </div>
+
+          <!-- Selector de método de pago -->
+          <div style="margin-top: 1.15rem;">
+            <span class="field__label">Elegí cómo querés abonar la seña</span>
+            <div class="payment-options" role="radiogroup" aria-label="Método de pago">
+              <label class="payment-card is-selected" data-pay-card="mercadopago">
+                <input type="radio" name="paymentMethod" value="mercadopago" checked />
+                <div class="payment-card__head">
+                  <span class="payment-card__title">
+                    <span class="payment-card__radio"></span>
+                    Transferencia / Pasarela online
+                  </span>
+                  <span class="badge" style="background: rgba(0,158,227,0.14); color: #0077ad;">Mercado Pago</span>
+                </div>
+                <p class="payment-card__desc">Abonás el 50% de seña obligatoria y tu turno queda confirmado al instante.</p>
+              </label>
+
+              <label class="payment-card" data-pay-card="cash">
+                <input type="radio" name="paymentMethod" value="cash" />
+                <div class="payment-card__head">
+                  <span class="payment-card__title">
+                    <span class="payment-card__radio"></span>
+                    Efectivo (coordinar con el dueño)
+                  </span>
+                  <span class="badge badge--pending">Chat en vivo</span>
+                </div>
+                <p class="payment-card__desc">Retenemos la cancha 20 min y abrimos el chat directo para acordar si dejás la seña antes o al llegar.</p>
+              </label>
+            </div>
+
+            <!-- Desglose dinámico de pago -->
+            <div class="payment-breakdown payment-breakdown--mp" id="paymentBreakdown"></div>
+          </div>
+
+          <div class="hold-notice">
+            <span>⏱</span>
+            <span>Al continuar, el turno queda <strong>en espera durante 20 minutos</strong> exclusivamente para vos mientras se acredita la seña o coordinás con el complejo.</span>
+          </div>
+        </div>
+
+        <div class="modal__footer">
+          <button class="btn btn--secondary" type="button" data-close-modal="bookingModal">Cancelar</button>
+          <button class="btn btn--mp" type="submit" id="bookingSubmitBtn">Pagar seña en Mercado Pago</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL: Checkout simulado de Mercado Pago (50% Seña)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="mpCheckoutModal" role="dialog" aria-modal="true" aria-labelledby="mpModalTitle" aria-hidden="true">
+    <div class="modal" style="max-width: 440px;">
+      <div class="modal__header" style="background: var(--color-mp); color: #ffffff; border-bottom: 0;">
+        <div>
+          <h2 class="modal__title" id="mpModalTitle">Checkout · Mercado Pago</h2>
+          <p class="modal__subtitle" style="color: rgba(255,255,255,0.88);">Simulación de pasarela de pago (50% seña)</p>
+        </div>
+        <button class="btn-icon" style="background:rgba(255,255,255,0.2); border:0; color:#fff;" type="button" data-close-modal="mpCheckoutModal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal__body" id="mpCheckoutBody"></div>
+      <div class="modal__footer">
+        <button class="btn btn--secondary" type="button" id="mpHoldOnlyBtn">Dejar en espera (20 min)</button>
+        <button class="btn btn--mp" type="button" id="mpConfirmPayBtn">Simular pago aprobado</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       WIDGET FLOTANTE: Chat en Vivo vinculado a la reserva
+       ======================================================================== -->
+  <button class="chat-fab" id="chatFab" type="button" aria-label="Abrir chat en vivo con el dueño">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>Chat del turno</span>
+    <span class="chat-fab__badge hidden" id="chatFabBadge">0</span>
+  </button>
+
+  <aside class="chat-widget" id="chatWidget" aria-label="Chat en vivo con el complejo">
+    <div class="chat-widget__header">
+      <div class="chat-widget__venue">
+        <img class="chat-widget__avatar" id="chatVenueLogo" src="../static/images/logo-canchita.svg" alt="Avatar del complejo" />
+        <div style="min-width:0;">
+          <div class="chat-widget__title" id="chatVenueName">Complejo</div>
+          <div class="chat-widget__sub"><span class="pulse-dot" style="color:#4ade80;"></span> Dueño en línea · Respuesta rápida</div>
+        </div>
+      </div>
+      <button class="btn-icon" style="background:rgba(255,255,255,0.14); border:0; color:#fff;" id="chatCloseBtn" type="button" aria-label="Minimizar chat">✕</button>
+    </div>
+
+    <div class="chat-widget__booking-bar" id="chatBookingBar"></div>
+
+    <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+
+    <div class="chat-quick-actions" aria-label="Mensajes rápidos">
+      <button class="quick-chip" type="button" data-quick-msg="¿Puedo dejar la seña al llegar a la cancha?">Seña al llegar</button>
+      <button class="quick-chip" type="button" data-quick-msg="Paso antes por el complejo para dejar la seña en efectivo.">Paso antes</button>
+      <button class="quick-chip" type="button" data-quick-msg="Necesito reprogramar este turno para otro horario.">Reprogramar</button>
+      <button class="quick-chip" type="button" data-quick-msg="Hola, necesito avisar una cancelación del turno.">Cancelar</button>
+    </div>
+
+    <form class="chat-composer" id="chatForm">
+      <input type="text" id="chatInput" placeholder="Escribile al dueño..." autocomplete="off" />
+      <button class="btn btn--primary btn--sm" type="submit" aria-label="Enviar mensaje">Enviar</button>
+    </form>
+  </aside>
+
+  <script src="../static/js/theme.js"></script>
+  <script src="../static/js/data.js"></script>
+  <script src="../static/js/components.js"></script>
+  <script src="../static/js/complejo.js"></script>
+</body>
+</html>

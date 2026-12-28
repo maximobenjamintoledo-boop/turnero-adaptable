@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<!--
+  PANEL ADMIN DEL DUEÑO
+  Conecta directamente con el mismo store multi-tenant que complejo.html
+  para probar reservas en vivo, temporizadores de 20 min, chat y theming.
+-->
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Admin · Turnero Adaptable</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../static/css/tokens.css" />
+  <link rel="stylesheet" href="../static/css/base.css" />
+  <link rel="stylesheet" href="../static/css/complejo.css" />
+  <link rel="stylesheet" href="../static/css/admin.css" />
+</head>
+<body>
+  <header class="saas-topbar">
+    <div class="container saas-topbar__inner" style="max-width: 100%;">
+      <a class="saas-brand" href="./index.html">
+        <span class="saas-brand__mark">T</span>
+        <span>Panel Admin</span>
+      </a>
+      <div class="saas-topbar__controls">
+        <label class="tenant-switcher" aria-label="Seleccionar complejo a administrar">
+          <span class="tenant-switcher__label">Complejo</span>
+          <select id="adminTenantSwitcher"></select>
+        </label>
+        <button class="btn-icon" id="adminThemeToggle" type="button" title="Alternar modo claro/oscuro" aria-label="Alternar modo claro/oscuro"></button>
+        <a class="btn btn--primary btn--sm" id="viewPublicBtn" href="./complejo.html">Ver sitio público</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="admin-shell">
+    <!-- Sidebar -->
+    <aside class="admin-sidebar" aria-label="Navegación del panel">
+      <div class="admin-venue-badge">
+        <img class="admin-venue-badge__logo" id="sidebarLogo" src="../static/images/logo-canchita.svg" alt="Logo del complejo" />
+        <div style="min-width:0;">
+          <div class="admin-venue-badge__name" id="sidebarVenueName">Complejo</div>
+          <div class="admin-venue-badge__role">Dueño / Administrador</div>
+        </div>
+      </div>
+
+      <nav class="admin-nav" aria-label="Secciones">
+        <button class="admin-nav__btn is-active" type="button" data-section="dashboard">
+          <span class="admin-nav__btn-inner">📅 <span>Calendario y Turnos</span></span>
+        </button>
+        <button class="admin-nav__btn" type="button" data-section="inbox">
+          <span class="admin-nav__btn-inner">💬 <span>Bandeja de Chat</span></span>
+          <span class="admin-nav__count hidden" id="sidebarChatBadge">0</span>
+        </button>
+        <button class="admin-nav__btn" type="button" data-section="fixed">
+          <span class="admin-nav__btn-inner">🔁 <span>Turnos Fijos</span></span>
+        </button>
+        <button class="admin-nav__btn" type="button" data-section="settings">
+          <span class="admin-nav__btn-inner">🎨 <span>Identidad y Precios</span></span>
+        </button>
+      </nav>
+
+      <div class="admin-sidebar__footer">
+        <a class="btn btn--secondary btn--sm btn--block" id="sidebarPublicLink" href="./complejo.html">Abrir página del jugador</a>
+        <a class="btn btn--ghost btn--sm btn--block" href="./index.html">← Todos los complejos</a>
+      </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <main class="admin-main">
+      <!-- ==================== SECCIÓN 1: DASHBOARD & CALENDARIO ==================== -->
+      <section class="admin-section is-active" id="section-dashboard">
+        <div class="admin-page-head">
+          <div>
+            <h1>Gestión de Turnos</h1>
+            <p id="dashboardSubtitle">Vista diaria y semanal de ocupación, reservas en espera (20 min) y señas.</p>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+            <button class="btn btn--secondary btn--sm" type="button" id="openManualBookingBtn">+ Nuevo turno manual</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="card">
+          <div class="cal-toolbar">
+            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+              <div class="segmented" role="tablist" aria-label="Vista del calendario">
+                <button class="segmented__btn is-active" type="button" data-cal-view="daily">Diario</button>
+                <button class="segmented__btn" type="button" data-cal-view="weekly">Semanal</button>
+              </div>
+              <input class="field__input" type="date" id="adminDatePicker" style="width:auto; padding:0.38rem 0.65rem; font-size:0.84rem;" />
+            </div>
+            <div class="status-legend">
+              <span class="legend-item"><span class="legend-swatch legend-swatch--pending"></span>En espera</span>
+              <span class="legend-item"><span class="legend-swatch legend-swatch--confirmed"></span>Confirmado</span>
+              <span class="legend-item"><span class="legend-swatch legend-swatch--fixed"></span>Fijo</span>
+              <span class="legend-item"><span class="legend-swatch legend-swatch--blocked"></span>Bloqueado</span>
+            </div>
+          </div>
+
+          <div class="admin-cal-scroll" id="adminCalendarContainer"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SECCIÓN 2: BANDEJA DE CHAT ==================== -->
+      <section class="admin-section" id="section-inbox">
+        <div class="admin-page-head">
+          <div>
+            <h1>Bandeja de Chat por Reserva</h1>
+            <p>Respondé consultas, aprobá o rechazá señas en efectivo y gestioná reprogramaciones en un clic.</p>
+          </div>
+        </div>
+
+        <div class="inbox-layout" id="inboxLayout">
+          <div class="inbox-list-pane">
+            <div class="inbox-filters">
+              <input class="field__input" type="search" id="inboxSearch" placeholder="Buscar jugador o #reserva..." style="padding:0.48rem 0.75rem; font-size:0.84rem;" />
+              <div class="inbox-filter-pills" id="inboxFilterPills">
+                <button class="quick-chip" style="background:var(--brand-primary-soft); color:var(--brand-primary); border-color:var(--brand-primary);" type="button" data-chat-filter="all">Todas</button>
+                <button class="quick-chip" type="button" data-chat-filter="pending_cash">Seña efectivo</button>
+                <button class="quick-chip" type="button" data-chat-filter="reschedule">Reprogramar</button>
+                <button class="quick-chip" type="button" data-chat-filter="confirmed">Confirmadas</button>
+              </div>
+            </div>
+            <div class="inbox-threads" id="inboxThreadsList"></div>
+          </div>
+
+          <div class="inbox-chat-pane" id="inboxChatPane">
+            <div class="empty-state" style="margin:auto;">
+              <div class="empty-state__title">Seleccioná una conversación</div>
+              <p>Elegí una reserva de la lista para ver el historial y aprobar señas.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SECCIÓN 3: TURNOS FIJOS (REGLA 48HS) ==================== -->
+      <section class="admin-section" id="section-fixed">
+        <div class="admin-page-head">
+          <div>
+            <h1>Turnos Fijos Semanales</h1>
+            <p>Administrá equipos recurrentes con control automático de la ventana de cancelación.</p>
+          </div>
+          <button class="btn btn--primary btn--sm" type="button" id="openNewFixedBtn">+ Agregar turno fijo</button>
+        </div>
+
+        <div class="rule-banner" role="note">
+          <span style="font-size:1.1rem;">ℹ️</span>
+          <div>
+            <strong>Regla visible de cancelación: 48 horas de anticipación.</strong>
+            Si un equipo avisa con menos de 48 hs respecto al próximo partido, el sistema marca el turno en alerta
+            para retener la seña o solicitar reemplazo antes de liberarlo.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Equipo / Contacto</th>
+                  <th>Cancha</th>
+                  <th>Recurrencia</th>
+                  <th>Valor / Turno</th>
+                  <th>Próximo partido (Regla 48hs)</th>
+                  <th style="text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="fixedTurnsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SECCIÓN 4: CONFIGURACIÓN WHITE-LABEL ==================== -->
+      <section class="admin-section" id="section-settings">
+        <div class="admin-page-head">
+          <div>
+            <h1>Configuración del Local (White-Label)</h1>
+            <p>Personalizá la identidad visual con vista previa en vivo, horarios, tarifas dinámicas y días bloqueados.</p>
+          </div>
+          <button class="btn btn--primary" type="button" id="saveSettingsBtn">Guardar cambios</button>
+        </div>
+
+        <div class="config-layout">
+          <div class="config-stack">
+            <!-- Identidad y Logo -->
+            <div class="card">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Identidad y Colores</h2>
+                  <p class="card__subtitle">Los cambios actualizan las variables CSS <code>:root</code> del complejo.</p>
+                </div>
+              </div>
+              <div class="card__body" style="display:flex; flex-direction:column; gap:1rem;">
+                <div class="logo-uploader">
+                  <img class="logo-uploader__preview" id="cfgLogoPreview" src="../static/images/logo-canchita.svg" alt="Vista previa de logo" />
+                  <div style="display:flex; flex-direction:column; gap:0.4rem;">
+                    <label class="btn btn--secondary btn--sm" for="cfgLogoInput" style="width:fit-content;">Subir logo</label>
+                    <input type="file" id="cfgLogoInput" accept="image/*" class="sr-only" />
+                    <span class="field__hint">PNG, SVG o JPG. Se recomienda formato cuadrado.</span>
+                  </div>
+                </div>
+
+                <div class="form-grid form-grid--2">
+                  <div class="field">
+                    <label class="field__label" for="cfgName">Nombre del complejo</label>
+                    <input class="field__input" type="text" id="cfgName" />
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="cfgAddress">Dirección</label>
+                    <input class="field__input" type="text" id="cfgAddress" />
+                  </div>
+                </div>
+
+                <div class="form-grid form-grid--2">
+                  <div class="field">
+                    <label class="field__label" for="cfgPrimaryColor">Color primario</label>
+                    <div class="color-field">
+                      <input type="color" id="cfgPrimaryColor" />
+                      <input type="text" id="cfgPrimaryHex" maxlength="7" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="cfgSecondaryColor">Color secundario</label>
+                    <div class="color-field">
+                      <input type="color" id="cfgSecondaryColor" />
+                      <input type="text" id="cfgSecondaryHex" maxlength="7" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <span class="field__label">Modo visual predeterminado</span>
+                  <div class="segmented" style="width:fit-content;">
+                    <button class="segmented__btn" type="button" data-cfg-mode="light">☀️ Modo Claro</button>
+                    <button class="segmented__btn" type="button" data-cfg-mode="dark">🌙 Modo Oscuro</button>
+                  </div>
+                </div>
+
+                <div>
+                  <span class="field__label">Paletas sugeridas</span>
+                  <div class="palette-presets" id="palettePresets"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Horarios y Precios Dinámicos -->
+            <div class="card">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Horarios y Precios Dinámicos</h2>
+                  <p class="card__subtitle">Configurá apertura/cierre, tarifa por cancha y recargos automáticos.</p>
+                </div>
+              </div>
+              <div class="card__body" style="display:flex; flex-direction:column; gap:1rem;">
+                <div class="form-grid form-grid--2">
+                  <div class="field">
+                    <label class="field__label" for="cfgOpenHour">Hora de apertura</label>
+                    <select class="field__select" id="cfgOpenHour"></select>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="cfgCloseHour">Hora de cierre</label>
+                    <select class="field__select" id="cfgCloseHour"></select>
+                  </div>
+                </div>
+
+                <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+                  <div class="field">
+                    <label class="field__label" for="cfgPriceF5">Base F5 ($)</label>
+                    <input class="field__input tabular" type="number" step="500" id="cfgPriceF5" />
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="cfgPriceF7">Base F7 ($)</label>
+                    <input class="field__input tabular" type="number" step="500" id="cfgPriceF7" />
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="cfgPriceF11">Base F11 ($)</label>
+                    <input class="field__input tabular" type="number" step="500" id="cfgPriceF11" />
+                  </div>
+                </div>
+
+                <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+                  <div class="field">
+                    <label class="field__label" for="cfgNightCutoff">Inicio horario nocturno</label>
+                    <select class="field__select" id="cfgNightCutoff"></select>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="cfgNightPct">Recargo nocturno (%)</label>
+                    <input class="field__input tabular" type="number" min="0" max="100" id="cfgNightPct" />
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="cfgWeekendPct">Recargo finde/feriado (%)</label>
+                    <input class="field__input tabular" type="number" min="0" max="100" id="cfgWeekendPct" />
+                  </div>
+                </div>
+
+                <div>
+                  <span class="field__label">Vista previa de tarifas calculadas (nocturno / finde)</span>
+                  <div class="pricing-preview-grid" id="pricingPreviewGrid"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Días Bloqueados -->
+            <div class="card">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Bloqueo de Días</h2>
+                  <p class="card__subtitle">Cerrá el complejo por mantenimiento, torneo privado o feriado.</p>
+                </div>
+              </div>
+              <div class="card__body">
+                <form id="addBlockedDayForm" class="form-grid form-grid--2" style="align-items:end;">
+                  <div class="field">
+                    <label class="field__label" for="blockedDateInput">Fecha</label>
+                    <input class="field__input" type="date" id="blockedDateInput" required />
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="blockedReasonInput">Motivo</label>
+                    <div style="display:flex; gap:0.5rem;">
+                      <input class="field__input" type="text" id="blockedReasonInput" placeholder="Ej: Torneo interno" required />
+                      <button class="btn btn--secondary btn--sm" type="submit">Bloquear</button>
+                    </div>
+                  </div>
+                </form>
+                <div class="blocked-list" id="blockedDaysList"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Preview en Vivo de Identidad -->
+          <div class="live-preview-sticky">
+            <div class="card">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Preview en vivo</h2>
+                  <p class="card__subtitle">Así ven tu sitio los jugadores en celular.</p>
+                </div>
+                <span class="badge badge--brand">En vivo</span>
+              </div>
+              <div class="card__body">
+                <div class="live-preview-frame" id="livePreviewFrame">
+                  <div class="live-preview-browserbar">
+                    <span class="live-preview-dot"></span>
+                    <span class="live-preview-dot"></span>
+                    <span class="live-preview-dot"></span>
+                    <span style="margin-left:0.35rem; opacity:0.8;" id="previewUrlBar">/c/la-canchita-fc</span>
+                  </div>
+                  <div class="live-preview-hero">
+                    <img id="previewLogo" src="../static/images/logo-canchita.svg" alt="Preview logo" />
+                    <div>
+                      <div style="font-weight:800; font-size:1rem;" id="previewVenueName">La Canchita FC</div>
+                      <div style="font-size:0.74rem; opacity:0.9;" id="previewVenueAddress">Av. del Libertador 4820</div>
+                    </div>
+                  </div>
+                  <div class="live-preview-body">
+                    <div class="live-preview-pills">
+                      <span class="live-preview-pill is-active">F5</span>
+                      <span class="live-preview-pill">F7</span>
+                      <span class="live-preview-pill">F11</span>
+                    </div>
+                    <div class="live-preview-slots">
+                      <div class="live-preview-slot">
+                        <span>19:00 · Disponible</span>
+                        <strong id="previewPriceF5">$33.600</strong>
+                      </div>
+                      <div class="live-preview-slot" style="border-style:dashed; border-color:#f59e0b;">
+                        <span>20:00 · En espera</span>
+                        <strong style="color:#d97706;">16:42</strong>
+                      </div>
+                    </div>
+                    <button type="button" style="border:0; border-radius:10px; padding:0.6rem; font-weight:700; font-size:0.82rem; background:var(--preview-primary); color:var(--preview-on-primary);">
+                      Confirmar reserva (50% seña)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: Detalle / Acción de turno en el calendario -->
+  <div class="modal-backdrop" id="slotActionModal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal__header">
+        <div>
+          <h2 class="modal__title" id="slotActionTitle">Gestión de turno</h2>
+          <p class="modal__subtitle" id="slotActionSubtitle"></p>
+        </div>
+        <button class="btn-icon" type="button" data-close-modal="slotActionModal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal__body" id="slotActionBody"></div>
+      <div class="modal__footer" id="slotActionFooter"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Nuevo turno manual -->
+  <div class="modal-backdrop" id="manualBookingModal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal__header">
+        <div>
+          <h2 class="modal__title">Cargar turno manual</h2>
+          <p class="modal__subtitle">Registrá reservas telefónicas, en mostrador o bloqueos rápidos.</p>
+        </div>
+        <button class="btn-icon" type="button" data-close-modal="manualBookingModal" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="manualBookingForm">
+        <div class="modal__body form-grid">
+          <div class="form-grid form-grid--2">
+            <div class="field">
+              <label class="field__label" for="mbCourt">Cancha</label>
+              <select class="field__select" id="mbCourt" required></select>
+            </div>
+            <div class="field">
+              <label class="field__label" for="mbHour">Horario</label>
+              <select class="field__select" id="mbHour" required></select>
+            </div>
+          </div>
+          <div class="form-grid form-grid--2">
+            <div class="field">
+              <label class="field__label" for="mbDate">Fecha</label>
+              <input class="field__input" type="date" id="mbDate" required />
+            </div>
+            <div class="field">
+              <label class="field__label" for="mbStatus">Estado inicial</label>
+              <select class="field__select" id="mbStatus">
+                <option value="confirmed">Confirmado (seña paga)</option>
+                <option value="pending">En espera (20 min)</option>
+                <option value="blocked">Bloqueado / Mantenimiento</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="mbName">Nombre / Motivo</label>
+            <input class="field__input" type="text" id="mbName" placeholder="Ej: Juan Pérez o Arreglo luminaria" required />
+          </div>
+          <div class="field">
+            <label class="field__label" for="mbPhone">Teléfono (opcional)</label>
+            <input class="field__input" type="tel" id="mbPhone" placeholder="Ej: 11 4520-1122" />
+          </div>
+        </div>
+        <div class="modal__footer">
+          <button class="btn btn--secondary" type="button" data-close-modal="manualBookingModal">Cancelar</button>
+          <button class="btn btn--primary" type="submit">Guardar en agenda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Nuevo turno fijo -->
+  <div class="modal-backdrop" id="newFixedModal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal__header">
+        <div>
+          <h2 class="modal__title">Nuevo turno fijo semanal</h2>
+          <p class="modal__subtitle">Sujeto a la regla de cancelación con 48 horas de anticipación.</p>
+        </div>
+        <button class="btn-icon" type="button" data-close-modal="newFixedModal" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="newFixedForm">
+        <div class="modal__body form-grid">
+          <div class="field">
+            <label class="field__label" for="fxTeam">Nombre del equipo</label>
+            <input class="field__input" type="text" id="fxTeam" placeholder="Ej: Los Pibes del Jueves" required />
+          </div>
+          <div class="form-grid form-grid--2">
+            <div class="field">
+              <label class="field__label" for="fxContact">Contacto / Capitán</label>
+              <input class="field__input" type="text" id="fxContact" required />
+            </div>
+            <div class="field">
+              <label class="field__label" for="fxPhone">Teléfono</label>
+              <input class="field__input" type="tel" id="fxPhone" required />
+            </div>
+          </div>
+          <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="field">
+              <label class="field__label" for="fxCourt">Cancha</label>
+              <select class="field__select" id="fxCourt" required></select>
+            </div>
+            <div class="field">
+              <label class="field__label" for="fxWeekday">Día</label>
+              <select class="field__select" id="fxWeekday">
+                <option>Lunes</option>
+                <option>Martes</option>
+                <option>Miércoles</option>
+                <option>Jueves</option>
+                <option>Viernes</option>
+                <option>Sábado</option>
+                <option>Domingo</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field__label" for="fxHour">Hora</label>
+              <select class="field__select" id="fxHour" required></select>
+            </div>
+          </div>
+        </div>
+        <div class="modal__footer">
+          <button class="btn btn--secondary" type="button" data-close-modal="newFixedModal">Cancelar</button>
+          <button class="btn btn--primary" type="submit">Crear turno fijo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../static/js/theme.js"></script>
+  <script src="../static/js/data.js"></script>
+  <script src="../static/js/components.js"></script>
+  <script src="../static/js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+/* ==========================================================================
+   TOKENS.CSS — Sistema de variables White-Label (Multi-tenant)
+   --------------------------------------------------------------------------
+   Este archivo centraliza TODOS los colores, tipografías, radios, sombras
+   y estados semánticos. Para inyectar el tema de un complejo desde el
+   backend (Flask / Jinja2), basta con sobrescribir las variables en <style>:
+
+   :root {
+     --brand-primary: {{ complejo.color_primario }};
+     --brand-secondary: {{ complejo.color_secundario }};
+     --brand-primary-hover: {{ complejo.color_primario_hover }};
+     --on-brand: {{ complejo.color_texto_sobre_primario }};
+   }
+   y añadir data-theme="dark" | "light" en el tag <html>.
+   ========================================================================== */
+
+:root {
+  /* --- Identidad del Complejo (White-label) --- */
+  --brand-primary: #0f9d6e;
+  --brand-primary-hover: #0b8059;
+  --brand-primary-soft: rgba(15, 157, 110, 0.11);
+  --brand-primary-ring: rgba(15, 157, 110, 0.28);
+  --brand-secondary: #0f172a;
+  --brand-secondary-soft: rgba(15, 23, 42, 0.08);
+  --on-brand: #ffffff;
+  --on-secondary: #ffffff;
+
+  /* --- Superficies (Modo Claro por defecto) --- */
+  --bg-app: #f4f6f8;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f8fafc;
+  --bg-surface-hover: #f1f5f9;
+  --bg-elevated: #ffffff;
+  --bg-overlay: rgba(15, 23, 42, 0.56);
+
+  /* --- Tipografía y Textos --- */
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-inverse: #ffffff;
+
+  /* --- Bordes --- */
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-focus: var(--brand-primary);
+
+  /* --- Estados de Turnos (Accesibles y legibles) --- */
+  /* Disponible */
+  --status-available-bg: #ffffff;
+  --status-available-border: #cbd5e1;
+  --status-available-text: #0f172a;
+  --status-available-badge-bg: rgba(15, 157, 110, 0.12);
+  --status-available-badge-text: #0a7a55;
+
+  /* Reservado temporalmente / En espera 20 min */
+  --status-pending-bg: #fffbeb;
+  --status-pending-border: #f59e0b;
+  --status-pending-text: #92400e;
+  --status-pending-accent: #d97706;
+  --status-pending-badge-bg: #fef3c7;
+
+  /* Confirmado */
+  --status-confirmed-bg: #ecfdf5;
+  --status-confirmed-border: #6ee7b7;
+  --status-confirmed-text: #065f46;
+  --status-confirmed-badge-bg: #d1fae5;
+
+  /* Turno Fijo */
+  --status-fixed-bg: #eef2ff;
+  --status-fixed-border: #a5b4fc;
+  --status-fixed-text: #3730a3;
+  --status-fixed-badge-bg: #e0e7ff;
+
+  /* Bloqueado */
+  --status-blocked-bg: #f1f5f9;
+  --status-blocked-border: #cbd5e1;
+  --status-blocked-text: #64748b;
+  --status-blocked-stripe: rgba(100, 116, 139, 0.12);
+
+  /* Semánticos de UI */
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-danger-soft: rgba(239, 68, 68, 0.1);
+  --color-danger-text: #b91c1c;
+  --color-info: #0ea5e9;
+  --color-info-soft: rgba(14, 165, 233, 0.12);
+  --color-mp: #009ee3;
+  --color-mp-hover: #0082bd;
+
+  /* --- Radios de borde --- */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* --- Sombras --- */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 10px 24px -6px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, 0.18);
+  --shadow-brand: 0 8px 20px -6px var(--brand-primary-ring);
+
+  /* --- Espaciado y Layout --- */
+  --container-max: 1240px;
+  --topbar-height: 60px;
+  --sidebar-width: 260px;
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-header: 40;
+  --z-chat: 60;
+  --z-modal: 80;
+  --z-toast: 100;
+
+  /* --- Transiciones --- */
+  --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-base: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-slow: 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==========================================================================
+   MODO OSCURO — Activado con <html data-theme="dark">
+   ========================================================================== */
+[data-theme="dark"] {
+  --bg-app: #090d16;
+  --bg-surface: #111827;
+  --bg-surface-muted: #161f33;
+  --bg-surface-hover: #1e293b;
+  --bg-elevated: #172033;
+  --bg-overlay: rgba(2, 6, 23, 0.74);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+
+  /* Estados en modo oscuro */
+  --status-available-bg: #131c2e;
+  --status-available-border: #2a3a54;
+  --status-available-text: #f1f5f9;
+  --status-available-badge-bg: rgba(16, 185, 129, 0.16);
+  --status-available-badge-text: #6ee7b7;
+
+  --status-pending-bg: rgba(245, 158, 11, 0.12);
+  --status-pending-border: rgba(245, 158, 11, 0.55);
+  --status-pending-text: #fcd34d;
+  --status-pending-accent: #fbbf24;
+  --status-pending-badge-bg: rgba(245, 158, 11, 0.2);
+
+  --status-confirmed-bg: rgba(16, 185, 129, 0.12);
+  --status-confirmed-border: rgba(16, 185, 129, 0.45);
+  --status-confirmed-text: #6ee7b7;
+  --status-confirmed-badge-bg: rgba(16, 185, 129, 0.22);
+
+  --status-fixed-bg: rgba(99, 102, 241, 0.14);
+  --status-fixed-border: rgba(129, 140, 248, 0.48);
+  --status-fixed-text: #c7d2fe;
+  --status-fixed-badge-bg: rgba(99, 102, 241, 0.24);
+
+  --status-blocked-bg: #0f1623;
+  --status-blocked-border: #243044;
+  --status-blocked-text: #64748b;
+  --status-blocked-stripe: rgba(148, 163, 184, 0.08);
+
+  --color-danger-soft: rgba(239, 68, 68, 0.16);
+  --color-danger-text: #fca5a5;
+  --color-info-soft: rgba(14, 165, 233, 0.18);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 28px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 52px -12px rgba(0, 0, 0, 0.65);
+}
