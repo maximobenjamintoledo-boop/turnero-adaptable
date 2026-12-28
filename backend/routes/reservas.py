@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 
 from sqlalchemy import func, select, update
+from sqlalchemy.orm import aliased
 
 from ..esquemas import Aprobacion, Cancelacion, NuevaReserva, Reprogramacion, ReservaManual
 from ..models import Complejo, MensajeChat, Pago, Reserva
@@ -141,13 +142,14 @@ def bandeja(request):
                func.count().filter(MensajeChat.remitente != "sistema").label("humanos"),
                func.max(MensajeChat.id).filter(MensajeChat.tipo != "texto").label("pedido"))
         .where(MensajeChat.complejo_id == cid).group_by(MensajeChat.reserva_id).subquery())
+    pedido = aliased(MensajeChat)  # último mensaje que pide cancelar o reprogramar
     filas = request.db.execute(
-        select(Reserva, MensajeChat, resumen.c.sin_leer,
-               select(MensajeChat.tipo).where(MensajeChat.id == resumen.c.pedido).scalar_subquery().label("pedido"))
+        select(Reserva, MensajeChat, resumen.c.sin_leer, pedido.tipo)
         .join(resumen, resumen.c.reserva_id == Reserva.id)
         .join(MensajeChat, MensajeChat.id == resumen.c.ultimo)
+        .outerjoin(pedido, pedido.id == resumen.c.pedido)
         .where(Reserva.complejo_id == cid,
                (resumen.c.humanos > 0) | ((Reserva.metodo_pago == "efectivo") & (Reserva.estado == "pendiente_pago")))
         .order_by(resumen.c.ultimo.desc()).limit(200))
-    return [{"reserva": s.reserva_admin(r), "ultimo_mensaje": s.mensaje(m), "sin_leer": n, "pedido": pedido}
-            for r, m, n, pedido in filas]
+    return [{"reserva": s.reserva_admin(r), "ultimo_mensaje": s.mensaje(m), "sin_leer": n, "pedido": tipo}
+            for r, m, n, tipo in filas]
