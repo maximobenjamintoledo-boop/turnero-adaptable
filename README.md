@@ -2,8 +2,7 @@
 
 Plataforma SaaS multi-tenant (white-label) para la gestión y reserva online de canchas de **Fútbol 5, 7 y 11**.
 
-🌐 **Demo online:** [https://turnero-adaptable-lilac.vercel.app/](https://turnero-adaptable-lilac.vercel.app/)  
-🩺 **Estado de la API:** [https://turnero-adaptable-lilac.vercel.app/api/salud](https://turnero-adaptable-lilac.vercel.app/api/salud)
+[![Ver Demo Online](https://img.shields.io/badge/Ver_Demo_Online-0f9d6e?style=for-the-badge&logo=vercel&logoColor=white)](https://turnero-adaptable-lilac.vercel.app/)
 
 ---
 
